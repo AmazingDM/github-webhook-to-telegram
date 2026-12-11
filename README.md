@@ -33,7 +33,7 @@ flowchart LR
 
 ## Supported events
 
-Labels below match `EVENT_META` in `src/formatters/shared.ts`.
+Labels below match the English `EVENT_META` in `src/i18n.ts`. With `locale: zh`, the same titles render in Chinese.
 
 | Event | Telegram title |
 | --- | --- |
@@ -47,6 +47,7 @@ Labels below match `EVENT_META` in `src/formatters/shared.ts`.
 | `pull_request` | Pull Request Activity |
 | `push` | Push Update |
 | `star` | Stars Updated |
+| `workflow_run` | Workflow Succeeded / Failed / Cancelled (completed runs only) |
 
 ## Deploy
 
@@ -61,6 +62,7 @@ You need a [Telegram bot](https://t.me/BotFather) that can send to the target ch
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
 | `BOT_TOKEN` | Telegram bot token |
 | `HOOK_CONFIG_JSON` | Routing JSON (must be one line) |
+| `NOTIFICATION_LOCALE` | Optional. Default message language: `en` (default) or `zh`; synced to the Worker only when set |
 
 ```json
 {"gh_webhooks":{"your-name/your-repo":{"chat_id":-1001234567890,"secret":"replace-with-random-secret"}}}
@@ -102,7 +104,7 @@ Matching order (first hit wins): `organization.login`, then `repository.full_nam
 }
 ```
 
-`secret` is the GitHub webhook secret, not `BOT_TOKEN`. A mismatch returns `403`. Optional `show_author` defaults to `true`; set `false` to omit actor and author names from that route's Telegram messages. See [docs/usage.md](docs/usage.md).
+`secret` is the GitHub webhook secret, not `BOT_TOKEN`. A mismatch returns `403`. Optional `show_author` defaults to `true`; set `false` to omit actor and author names from that route's Telegram messages. Optional `locale` (`zh` or `en`) on a route overrides the global `NOTIFICATION_LOCALE` variable; unset or invalid values fall back to `en`. See [docs/usage.md](docs/usage.md).
 
 ## Local development
 

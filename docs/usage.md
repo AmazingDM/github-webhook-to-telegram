@@ -65,6 +65,20 @@ Optional `show_author` defaults to `true`. Set it to `false` to omit person name
 }
 ```
 
+Optional `locale` selects the Telegram message language for a route: `zh` for Simplified Chinese, `en` for English. It overrides the global `NOTIFICATION_LOCALE` environment variable (set it as an optional GitHub secret, or in `.dev.vars` for local development). Resolution order is route `locale`, then `NOTIFICATION_LOCALE`, then `en`. Values are case-insensitive and `zh-CN` / `zh_CN` / `en-US` are accepted. Unlike `show_author`, an unrecognized `locale` does not reject the config — the Worker logs a warning and falls back. Unrecognized global values likewise fall back to `en`. Only template text is translated; your own content (commit messages, PR titles) is sent as received.
+
+```json
+{
+  "gh_webhooks": {
+    "your-name/your-repo": {
+      "chat_id": -1001234567890,
+      "secret": "repo-secret",
+      "locale": "zh"
+    }
+  }
+}
+```
+
 ## 3. Webhook Secret
 `secret` is not the Telegram token. It verifies GitHub Webhook signatures.
 
@@ -101,6 +115,7 @@ Events that produce Telegram messages:
 - `pull_request`
 - `push`
 - `star`
+- `workflow_run` (only `completed` runs whose conclusion is `success`, `failure`, or `cancelled`; other conclusions and unfinished runs stay silent)
 
 Unsupported events do not fail the request. They return no message to send.
 
@@ -126,6 +141,7 @@ Example `.dev.vars`:
 ```dotenv
 BOT_TOKEN=123456:your-real-bot-token
 HOOK_CONFIG_JSON={"gh_webhooks":{"your-name/your-repo":{"chat_id":-1001234567890,"secret":"repo-secret"}}}
+NOTIFICATION_LOCALE=zh
 ```
 
 Do not commit `.dev.vars`.

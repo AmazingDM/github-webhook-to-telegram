@@ -1,14 +1,17 @@
 import type { GitHubPayload } from "../types";
-import { formatField, formatLinkField, formatMissing } from "./shared";
+import { getUiStrings } from "../i18n";
+import { formatField, formatLinkField, formatLocale, formatMissing, type FormatOptions } from "./shared";
 
-export function formatIssues(payload: GitHubPayload): string {
+export function formatIssues(payload: GitHubPayload, options?: FormatOptions): string {
+  const locale = formatLocale(options);
+  const strings = getUiStrings(locale);
   const issue = payload.issue;
   if (!issue) {
-    return formatMissing("Missing issue data");
+    return formatMissing(strings.missingIssueData, locale);
   }
 
   return [
-    formatField("ID", `#${issue.number}`),
-    formatLinkField("Title", issue.html_url, issue.title),
+    formatField(strings.id, `#${issue.number}`),
+    formatLinkField(strings.title, issue.html_url, issue.title),
   ].join("\n");
 }

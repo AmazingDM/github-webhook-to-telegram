@@ -1,14 +1,16 @@
 import type { GitHubPayload } from "../types";
-import { escapeHtml, formatField, formatLinkField } from "./shared";
+import { getUiStrings } from "../i18n";
+import { escapeHtml, formatField, formatLinkField, formatLocale, type FormatOptions } from "./shared";
 
-export function formatCreate(payload: GitHubPayload): string {
+export function formatCreate(payload: GitHubPayload, options?: FormatOptions): string {
+  const strings = getUiStrings(formatLocale(options));
   return [
-    formatField("Type", escapeHtml(payload.ref_type ?? "ref")),
-    formatField("Name", `<code>${escapeHtml(payload.ref ?? "")}</code>`),
+    formatField(strings.type, escapeHtml(payload.ref_type ?? strings.refFallback)),
+    formatField(strings.name, `<code>${escapeHtml(payload.ref ?? "")}</code>`),
     formatLinkField(
-      "Link",
+      strings.link,
       payload.repository?.html_url ? `${payload.repository.html_url}/tree/${payload.ref ?? ""}` : undefined,
-      payload.ref ?? "View reference",
+      payload.ref ?? strings.viewReference,
     ),
   ].join("\n");
 }

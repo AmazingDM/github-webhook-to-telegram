@@ -1,9 +1,15 @@
 /**
+ * 通知消息支持的语言代码。
+ */
+export type Locale = "en" | "zh";
+
+/**
  * Worker 运行时注入的环境变量。
  */
 export interface Env {
   BOT_TOKEN: string;
   HOOK_CONFIG_JSON: string;
+  NOTIFICATION_LOCALE?: string;
 }
 
 /**
@@ -13,6 +19,7 @@ export interface HookTarget {
   chat_id: string | number;
   secret: string;
   show_author?: boolean;
+  locale?: string;
 }
 
 /**
@@ -72,6 +79,18 @@ export interface GitHubPayload {
       login: string;
     };
   };
+  workflow_run?: {
+    name?: string;
+    status?: string;
+    conclusion?: string | null;
+    html_url?: string;
+    head_branch?: string;
+    head_sha?: string;
+    event?: string;
+    run_number?: number;
+    created_at?: string;
+    updated_at?: string;
+  };
 }
 
 /**
@@ -81,6 +100,7 @@ export interface ValidationResult {
   ok: boolean;
   chatId?: string | number;
   showAuthor?: boolean;
+  locale?: string;
   payload?: GitHubPayload;
   bodyText?: string;
   event?: string;

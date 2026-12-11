@@ -1,16 +1,19 @@
 import type { GitHubPayload } from "../types";
-import { escapeHtml, formatField, formatMissing, formatRef, type FormatOptions } from "./shared";
+import { getUiStrings } from "../i18n";
+import { escapeHtml, formatField, formatLocale, formatRef, type FormatOptions } from "./shared";
 
 export function formatPush(payload: GitHubPayload, options?: FormatOptions): string {
+  const locale = formatLocale(options);
+  const strings = getUiStrings(locale);
   const commits = payload.commits ?? [];
-  const lines = [formatField("Branch", `<code>${escapeHtml(formatRef(payload.ref))}</code>`)];
+  const lines = [formatField(strings.branch, `<code>${escapeHtml(formatRef(payload.ref))}</code>`)];
 
   if (commits.length === 0) {
-    lines.push("📝 <i>No commit summary was included in this push payload.</i>");
+    lines.push(`📝 <i>${strings.noCommitSummary}</i>`);
     return lines.join("\n");
   }
 
-  lines.push(`<b>Commits</b> · ${commits.length}`);
+  lines.push(`<b>${strings.commits}</b> · ${commits.length}`);
 
   for (const commit of commits) {
     lines.push(
@@ -20,7 +23,8 @@ export function formatPush(payload: GitHubPayload, options?: FormatOptions): str
     );
     if (options?.showAuthor !== false) {
       const author = commit.author.username ?? commit.author.name ?? "unknown";
-      lines.push(`  └ Author: <code>${escapeHtml(author)}</code>`);
+      const authorLabel = locale === "zh" ? `${strings.author}：` : `${strings.author}:`;
+      lines.push(`  └ ${authorLabel} <code>${escapeHtml(author)}</code>`);
     }
   }
 

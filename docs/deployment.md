@@ -75,6 +75,7 @@ Add these 4 secrets:
 | `CLOUDFLARE_ACCOUNT_ID` | `0123456789abcdef...` | Cloudflare Account ID |
 | `BOT_TOKEN` | `123456:ABC...` | Telegram bot token |
 | `HOOK_CONFIG_JSON` | `{"gh_webhooks":{...}}` | one-line routing JSON |
+| `NOTIFICATION_LOCALE` | `zh` | optional; default message language (`en` default, or `zh`), synced only when set |
 
 Never commit these values to the repository.
 
@@ -109,7 +110,7 @@ Then open:
 
 `Actions -> Cloudflare Worker Deploy`
 
-Wait for the workflow to finish. It deploys the Worker to Cloudflare and syncs `BOT_TOKEN` and `HOOK_CONFIG_JSON` as Worker secrets.
+Wait for the workflow to finish. It deploys the Worker to Cloudflare and syncs `BOT_TOKEN` and `HOOK_CONFIG_JSON` as Worker secrets (plus `NOTIFICATION_LOCALE` when that optional secret is set).
 
 ## 8. Configure GitHub Webhook
 After deployment, add a webhook to the repository or organization you want to watch:

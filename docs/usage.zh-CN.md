@@ -65,6 +65,20 @@
 }
 ```
 
+可选字段 `locale` 按路由选择 Telegram 消息语言：`zh` 为简体中文，`en` 为英文。它会覆盖全局环境变量 `NOTIFICATION_LOCALE`（部署时可作为可选的 GitHub Secret 设置，本地开发时写进 `.dev.vars`）。解析顺序为路由 `locale`、再 `NOTIFICATION_LOCALE`、最后兜底 `en`。取值大小写不敏感，也接受 `zh-CN` / `zh_CN` / `en-US` 等写法。与 `show_author` 不同，`locale` 写错不会拒掉整份配置——Worker 只打一条警告日志并回退；全局变量写错同样回退到 `en`。只有模板文案会被翻译，你自己的内容（commit 信息、PR 标题）原样发出。
+
+```json
+{
+  "gh_webhooks": {
+    "your-name/your-repo": {
+      "chat_id": -1001234567890,
+      "secret": "repo-secret",
+      "locale": "zh"
+    }
+  }
+}
+```
+
 ## 3. Webhook Secret
 `secret` 不是 Telegram token。它用于校验 GitHub Webhook 签名。
 
@@ -101,6 +115,7 @@ Active: checked
 - `pull_request`
 - `push`
 - `star`
+- `workflow_run`（仅结论为 `success`、`failure`、`cancelled` 且状态为 `completed` 的运行；其他结论和未完成的运行不推送）
 
 不支持的事件不会报错，只会返回没有可发送内容。
 
@@ -126,6 +141,7 @@ pnpm dev
 ```dotenv
 BOT_TOKEN=123456:your-real-bot-token
 HOOK_CONFIG_JSON={"gh_webhooks":{"your-name/your-repo":{"chat_id":-1001234567890,"secret":"repo-secret"}}}
+NOTIFICATION_LOCALE=zh
 ```
 
 不要提交 `.dev.vars`。

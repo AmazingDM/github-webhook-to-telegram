@@ -1,2 +1,4 @@
 BOT_TOKEN=123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11
+# Optional: default notification language, `en` (default) or `zh`; per-route `locale` in HOOK_CONFIG_JSON overrides it.
+# NOTIFICATION_LOCALE=zh
 HOOK_CONFIG_JSON={"gh_webhooks":{"Codertocat/Hello-World":{"chat_id":-1001234567890,"secret":"FPAh9pwRHCLpRL7j"},"Octocoders/Hello-World":{"chat_id":"@username","secret":"H4xvfPNCnUhPTERq"},"octo-org":{"chat_id":"@username","secret":"KLrYeiA3vNLPVbAv"}}}

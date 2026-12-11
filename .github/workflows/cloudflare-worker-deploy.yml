@@ -22,6 +22,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       HOOK_CONFIG_JSON: ${{ secrets.HOOK_CONFIG_JSON }}
+      NOTIFICATION_LOCALE: ${{ secrets.NOTIFICATION_LOCALE }}
 
     steps:
       - uses: actions/checkout@v7
@@ -65,3 +66,6 @@ jobs:
         run: |
           printf '%s' "$BOT_TOKEN" | pnpm exec wrangler secret put BOT_TOKEN
           printf '%s' "$HOOK_CONFIG_JSON" | pnpm exec wrangler secret put HOOK_CONFIG_JSON
+          if [ -n "$NOTIFICATION_LOCALE" ]; then
+            printf '%s' "$NOTIFICATION_LOCALE" | pnpm exec wrangler secret put NOTIFICATION_LOCALE
+          fi

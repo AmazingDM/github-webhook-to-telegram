@@ -29,6 +29,8 @@ After `pnpm run deploy` succeeds, the deploy workflow syncs two Worker secrets:
 - `BOT_TOKEN`
 - `HOOK_CONFIG_JSON`
 
+When the optional `NOTIFICATION_LOCALE` GitHub secret is set, it is synced as a third Worker secret as well.
+
 You do not need to create them manually in the Cloudflare dashboard. They come from GitHub Actions secrets in your fork.
 
 ## Webhook URL

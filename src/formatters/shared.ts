@@ -1,28 +1,20 @@
-import type { GitHubPayload } from "../types";
+import { EVENT_META, getUiStrings, normalizeFormatLocale, type EventMeta } from "../i18n";
+import type { GitHubPayload, Locale } from "../types";
 
 export interface FormatOptions {
   showAuthor?: boolean;
+  locale?: Locale;
 }
 
 export type Formatter = (payload: GitHubPayload, options?: FormatOptions) => string | null;
 
-export interface EventMeta {
-  icon: string;
-  label: string;
-}
+export type { EventMeta };
 
-export const EVENT_META: Record<string, EventMeta> = {
-  create: { icon: "🌱", label: "Reference Created" },
-  delete: { icon: "🗑️", label: "Reference Deleted" },
-  discussion: { icon: "💬", label: "Discussion Activity" },
-  fork: { icon: "🍴", label: "Repository Forked" },
-  issues: { icon: "🐞", label: "Issue Activity" },
-  ping: { icon: "📡", label: "Webhook Ping" },
-  public: { icon: "🌍", label: "Repository Public" },
-  pull_request: { icon: "🔀", label: "Pull Request Activity" },
-  push: { icon: "🚀", label: "Push Update" },
-  star: { icon: "⭐", label: "Stars Updated" },
-};
+export { EVENT_META };
+
+export function formatLocale(options?: FormatOptions): Locale {
+  return normalizeFormatLocale(options?.locale);
+}
 
 export function buildMessage({
   icon,
@@ -30,18 +22,18 @@ export function buildMessage({
   payload,
   details,
   showAuthor = true,
+  locale,
 }: EventMeta & { payload: GitHubPayload; details: string | null } & FormatOptions): string {
-  const lines = [
-    `${icon} <b>${label}</b>`,
-    formatRepositoryLine(payload),
-  ];
+  const resolvedLocale = normalizeFormatLocale(locale);
+  const strings = getUiStrings(resolvedLocale);
+  const lines = [`${icon} <b>${label}</b>`, formatRepositoryLine(payload, resolvedLocale)];
 
   if (showAuthor) {
-    lines.push(formatActorLine(payload));
+    lines.push(formatActorLine(payload, resolvedLocale));
   }
 
   if (payload.action) {
-    lines.push(formatField("Action", `<code>${escapeHtml(payload.action)}</code>`));
+    lines.push(formatField(strings.action, `<code>${escapeHtml(payload.action)}</code>`));
   }
 
   if (details) {
@@ -51,24 +43,27 @@ export function buildMessage({
   return lines.join("\n");
 }
 
-export function formatRepositoryLine(payload: GitHubPayload): string {
+export function formatRepositoryLine(payload: GitHubPayload, locale?: Locale): string {
+  const strings = getUiStrings(normalizeFormatLocale(locale));
   if (payload.repository) {
-    return formatLinkField("Repository", payload.repository.html_url, payload.repository.full_name);
+    return formatLinkField(strings.repository, payload.repository.html_url, payload.repository.full_name);
   }
 
-  return formatField("Target", escapeHtml(payload.organization?.login ?? "unknown"));
+  return formatField(strings.target, escapeHtml(payload.organization?.login ?? "unknown"));
 }
 
-export function formatActorLine(payload: GitHubPayload): string {
-  return formatField("Actor", `<code>${escapeHtml(payload.sender.login)}</code>`);
+export function formatActorLine(payload: GitHubPayload, locale?: Locale): string {
+  const strings = getUiStrings(normalizeFormatLocale(locale));
+  return formatField(strings.actor, `<code>${escapeHtml(payload.sender.login)}</code>`);
 }
 
-export function formatRepoStats(repo: GitHubPayload["repository"]): string {
+export function formatRepoStats(repo: GitHubPayload["repository"], locale?: Locale): string {
+  const strings = getUiStrings(normalizeFormatLocale(locale));
   if (!repo) {
-    return formatMissing("Missing repository data");
+    return formatMissing(strings.missingRepositoryData, locale);
   }
 
-  return `⭐ <b>${repo.stargazers_count}</b> stars · 🍴 <b>${repo.forks_count}</b> forks`;
+  return `⭐ <b>${repo.stargazers_count}</b> ${strings.stars} · 🍴 <b>${repo.forks_count}</b> ${strings.forks}`;
 }
 
 export function formatField(label: string, value: string): string {
@@ -83,8 +78,9 @@ export function formatLinkField(label: string, href: string | undefined, text: s
   return formatField(label, `<a href="${href}">${escapeHtml(text)}</a>`);
 }
 
-export function formatMissing(message: string): string {
-  return `⚠️ <i>${escapeHtml(message)}.</i>`;
+export function formatMissing(message: string, locale?: Locale): string {
+  const punctuation = normalizeFormatLocale(locale) === "zh" ? "。" : ".";
+  return `⚠️ <i>${escapeHtml(message)}${punctuation}</i>`;
 }
 
 export function formatRef(ref?: string): string {

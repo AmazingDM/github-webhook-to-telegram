@@ -1,6 +1,70 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleRequest } from "../src/index";
+import type { Env } from "../src/types";
 import { baseEnv, signBody } from "./helpers";
+
+function buildPullRequestBody(): string {
+  return JSON.stringify({
+    sender: { login: "dash" },
+    action: "opened",
+    number: 7,
+    repository: {
+      full_name: "Codertocat/Hello-World",
+      html_url: "https://github.com/Codertocat/Hello-World",
+      stargazers_count: 1,
+      forks_count: 2,
+    },
+    pull_request: {
+      html_url: "https://github.com/Codertocat/Hello-World/pull/7",
+      title: "Add feature",
+      user: { login: "dash" },
+    },
+  });
+}
+
+async function sendWebhook(event: string, body: string, env: Env) {
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  const response = await handleRequest(
+    new Request("https://example.com/", {
+      method: "POST",
+      headers: {
+        "User-Agent": "GitHub-Hookshot/abc123",
+        "Content-Type": "application/json",
+        "X-GitHub-Event": event,
+        "X-Hub-Signature-256": `sha256=${signBody("repo-secret", body)}`,
+      },
+      body,
+    }),
+    env,
+  );
+
+  const sentText = fetchMock.mock.calls.length
+    ? (new URLSearchParams(String(fetchMock.mock.calls[0]?.[1]?.body)).get("text") ?? "")
+    : "";
+  return { response, sentText, fetchMock };
+}
+
+function envWithRouteLocale(locale: string): Env {
+  return {
+    ...baseEnv,
+    HOOK_CONFIG_JSON: JSON.stringify({
+      gh_webhooks: {
+        "Codertocat/Hello-World": {
+          chat_id: -1001234567890,
+          secret: "repo-secret",
+          locale,
+        },
+      },
+    }),
+  };
+}
 
 describe("worker handler", () => {
   beforeEach(() => {
@@ -149,5 +213,83 @@ describe("worker handler", () => {
     expect(text).not.toContain("Author");
     expect(text).not.toContain("dash");
     expect(text).not.toContain("octocat");
+  });
+
+  it("全局 NOTIFICATION_LOCALE 生效时中文推送", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { sentText } = await sendWebhook("pull_request", buildPullRequestBody(), {
+      ...baseEnv,
+      NOTIFICATION_LOCALE: "zh-CN",
+    });
+
+    expect(sentText).toContain("<b>Pull Request 动态</b>");
+    expect(sentText).toContain("<b>仓库</b>");
+    warn.mockRestore();
+  });
+
+  it("路由 locale 覆盖全局语言", async () => {
+    const { sentText } = await sendWebhook("pull_request", buildPullRequestBody(), {
+      ...envWithRouteLocale("zh"),
+      NOTIFICATION_LOCALE: "en",
+    });
+
+    expect(sentText).toContain("<b>Pull Request 动态</b>");
+  });
+
+  it("路由 locale 非法时回退到全局语言", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { sentText } = await sendWebhook("pull_request", buildPullRequestBody(), {
+      ...envWithRouteLocale("fr"),
+      NOTIFICATION_LOCALE: "zh",
+    });
+
+    expect(sentText).toContain("<b>Pull Request 动态</b>");
+    warn.mockRestore();
+  });
+
+  it("全局语言非法时回退到英文", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { sentText } = await sendWebhook("pull_request", buildPullRequestBody(), {
+      ...baseEnv,
+      NOTIFICATION_LOCALE: "fr",
+    });
+
+    expect(sentText).toContain("<b>Pull Request Activity</b>");
+    warn.mockRestore();
+  });
+
+  it("workflow_run 已完成时推送，跳过时不发送", async () => {
+    const buildBody = (conclusion: string | null, status: string) =>
+      JSON.stringify({
+        sender: { login: "dash" },
+        action: status,
+        repository: {
+          full_name: "Codertocat/Hello-World",
+          html_url: "https://github.com/Codertocat/Hello-World",
+          stargazers_count: 1,
+          forks_count: 2,
+        },
+        workflow_run: {
+          name: "Cloudflare Worker Checks",
+          status,
+          conclusion,
+          html_url: "https://github.com/Codertocat/Hello-World/actions/runs/123",
+          head_branch: "main",
+          head_sha: "abcdef1234567890",
+          event: "push",
+          run_number: 42,
+          created_at: "2026-01-01T12:00:00Z",
+          updated_at: "2026-01-01T12:02:30Z",
+        },
+      });
+
+    const skipped = await sendWebhook("workflow_run", buildBody("skipped", "completed"), baseEnv);
+    expect(await skipped.response.text()).toBe("Send to Telegram: nothing to send");
+    expect(skipped.fetchMock).not.toHaveBeenCalled();
+
+    const completed = await sendWebhook("workflow_run", buildBody("success", "completed"), baseEnv);
+    expect(await completed.response.text()).toBe("Send to Telegram: succeed");
+    expect(completed.sentText).toContain("<b>Workflow Succeeded</b>");
+    expect(completed.sentText).toContain("Cloudflare Worker Checks");
   });
 });

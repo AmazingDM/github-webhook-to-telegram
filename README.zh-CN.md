@@ -33,7 +33,7 @@ flowchart LR
 
 ## 支持的事件
 
-标题与 `src/formatters/shared.ts` 里的 `EVENT_META` 一致。
+标题与 `src/i18n.ts` 里的英文 `EVENT_META` 一致；设置 `locale: zh` 时，同一批标题改为中文显示。
 
 | 事件 | Telegram 标题 |
 | --- | --- |
@@ -47,6 +47,7 @@ flowchart LR
 | `pull_request` | Pull Request Activity |
 | `push` | Push Update |
 | `star` | Stars Updated |
+| `workflow_run` | Workflow Succeeded / Failed / Cancelled（仅已完成的运行，中文时为「工作流成功 / 失败 / 已取消」） |
 
 ## 部署
 
@@ -61,6 +62,7 @@ flowchart LR
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
 | `BOT_TOKEN` | Telegram Bot Token |
 | `HOOK_CONFIG_JSON` | 路由 JSON（必须是一行） |
+| `NOTIFICATION_LOCALE` | 可选。默认通知语言：`en`（默认）或 `zh`；设置后才同步到 Worker |
 
 ```json
 {"gh_webhooks":{"your-name/your-repo":{"chat_id":-1001234567890,"secret":"replace-with-random-secret"}}}
@@ -102,7 +104,7 @@ Active: checked
 }
 ```
 
-`secret` 是 GitHub Webhook Secret，不是 `BOT_TOKEN`。对不上会返回 `403`。可选 `show_author` 默认为 `true`；设为 `false` 时该路由发到 Telegram 的消息不带 Actor / Author 人名。详见 [docs/usage.zh-CN.md](docs/usage.zh-CN.md)。
+`secret` 是 GitHub Webhook Secret，不是 `BOT_TOKEN`。对不上会返回 `403`。可选 `show_author` 默认为 `true`；设为 `false` 时该路由发到 Telegram 的消息不带 Actor / Author 人名。可选 `locale`（`zh` 或 `en`）按路由覆盖全局变量 `NOTIFICATION_LOCALE`；未设置或写错时回退为 `en`。详见 [docs/usage.zh-CN.md](docs/usage.zh-CN.md)。
 
 ## 本地开发
 

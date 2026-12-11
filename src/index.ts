@@ -1,6 +1,7 @@
 import { parseHookConfig } from "./config";
 import { formatGitHubWebhook } from "./formatters";
 import { validateGitHubWebhook } from "./github";
+import { resolveLocale } from "./locale";
 import { sendTelegramMessage } from "./telegram";
 import type { Env } from "./types";
 
@@ -40,6 +41,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
 
   const message = formatGitHubWebhook(validation.event ?? "", validation.payload, {
     showAuthor: validation.showAuthor !== false,
+    locale: resolveLocale(env.NOTIFICATION_LOCALE, validation.locale),
   });
   if (!message) {
     return new Response("Send to Telegram: nothing to send");

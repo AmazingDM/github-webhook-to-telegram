@@ -1,13 +1,16 @@
 import type { GitHubPayload } from "../types";
-import { formatLinkField, formatMissing, formatRepoStats } from "./shared";
+import { getUiStrings } from "../i18n";
+import { formatLinkField, formatLocale, formatMissing, formatRepoStats, type FormatOptions } from "./shared";
 
-export function formatPublicEvent(payload: GitHubPayload): string {
+export function formatPublicEvent(payload: GitHubPayload, options?: FormatOptions): string {
+  const locale = formatLocale(options);
+  const strings = getUiStrings(locale);
   if (!payload.repository) {
-    return formatMissing("Missing repository data");
+    return formatMissing(strings.missingRepositoryData, locale);
   }
 
   return [
-    formatLinkField("Repository", payload.repository.html_url, payload.repository.full_name),
-    formatRepoStats(payload.repository),
+    formatLinkField(strings.repository, payload.repository.html_url, payload.repository.full_name),
+    formatRepoStats(payload.repository, locale),
   ].join("\n");
 }

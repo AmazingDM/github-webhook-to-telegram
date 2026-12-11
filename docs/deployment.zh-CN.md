@@ -75,6 +75,7 @@
 | `CLOUDFLARE_ACCOUNT_ID` | `0123456789abcdef...` | Cloudflare Account ID |
 | `BOT_TOKEN` | `123456:ABC...` | Telegram Bot Token |
 | `HOOK_CONFIG_JSON` | `{"gh_webhooks":{...}}` | 一行路由 JSON |
+| `NOTIFICATION_LOCALE` | `zh` | 可选；默认消息语言（默认 `en`，或 `zh`），设置后才同步 |
 
 不要把这些值提交到仓库。
 
@@ -109,7 +110,7 @@ git push origin v1.0.0
 
 `Actions -> Cloudflare Worker Deploy`
 
-确认 workflow 成功。成功后 Worker 会部署到 Cloudflare，并把 `BOT_TOKEN`、`HOOK_CONFIG_JSON` 同步为 Worker Secrets。
+确认 workflow 成功。成功后 Worker 会部署到 Cloudflare，并把 `BOT_TOKEN`、`HOOK_CONFIG_JSON` 同步为 Worker Secrets（可选 secret `NOTIFICATION_LOCALE` 已设置时一并同步）。
 
 ## 8. 配置 GitHub Webhook
 部署成功后，到你要监听的仓库或组织中添加 Webhook：

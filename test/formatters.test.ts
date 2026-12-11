@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { escapeHtml, formatGitHubWebhook, formatRef, getSupportedEvents } from "../src/formatters";
+import type { GitHubPayload } from "../src/types";
+
+function buildWorkflowRunPayload(conclusion: string | null, status = "completed"): GitHubPayload {
+  return {
+    sender: { login: "dash" },
+    action: status,
+    repository: {
+      full_name: "Codertocat/Hello-World",
+      html_url: "https://github.com/Codertocat/Hello-World",
+      stargazers_count: 1,
+      forks_count: 2,
+    },
+    workflow_run: {
+      name: "Cloudflare Worker Checks",
+      status,
+      conclusion,
+      html_url: "https://github.com/Codertocat/Hello-World/actions/runs/123",
+      head_branch: "main",
+      head_sha: "abcdef1234567890",
+      event: "push",
+      run_number: 42,
+      created_at: "2026-01-01T12:00:00Z",
+      updated_at: "2026-01-01T12:02:30Z",
+    },
+  };
+}
 
 describe("formatters entrypoint", () => {
   it("returns the current supported event list", () => {
@@ -14,6 +40,7 @@ describe("formatters entrypoint", () => {
       "pull_request",
       "push",
       "star",
+      "workflow_run",
     ]);
   });
 
@@ -135,6 +162,86 @@ describe("formatters entrypoint", () => {
     expect(text).not.toContain("Actor");
     expect(text).not.toContain("Author");
     expect(text).not.toContain("dash");
+  });
+
+  it("formats completed workflow_run success events in English", () => {
+    const text = formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("success"));
+
+    expect(text).toContain("✅ <b>Workflow Succeeded</b>");
+    expect(text).toContain("<b>Repository</b>");
+    expect(text).toContain("<b>Workflow</b>");
+    expect(text).toContain("Cloudflare Worker Checks");
+    expect(text).toContain('href="https://github.com/Codertocat/Hello-World/actions/runs/123"');
+    expect(text).toContain("<b>Conclusion</b> · Success");
+    expect(text).toContain("<b>Branch</b> · <code>main</code>");
+    expect(text).toContain('href="https://github.com/Codertocat/Hello-World/commit/abcdef1234567890"');
+    expect(text).toContain("<code>abcdef1</code>");
+    expect(text).toContain("<b>Run</b> · #42");
+    expect(text).toContain("<b>Trigger event</b> · <code>push</code>");
+    expect(text).toContain("<b>Duration</b> · 2m 30s");
+  });
+
+  it("formats workflow_run failure and cancelled titles by conclusion", () => {
+    expect(formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("failure"))).toContain(
+      "❌ <b>Workflow Failed</b>",
+    );
+    expect(formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("cancelled"))).toContain(
+      "⏹️ <b>Workflow Cancelled</b>",
+    );
+  });
+
+  it("returns null for skipped or unfinished workflow_run events", () => {
+    expect(formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("skipped"))).toBeNull();
+    expect(formatGitHubWebhook("workflow_run", buildWorkflowRunPayload(null, "in_progress"))).toBeNull();
+    expect(formatGitHubWebhook("workflow_run", { sender: { login: "dash" } })).toBeNull();
+  });
+
+  it("formats workflow_run events in Chinese", () => {
+    const text = formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("failure"), {
+      locale: "zh",
+    });
+
+    expect(text).toContain("❌ <b>工作流失败</b>");
+    expect(text).toContain("<b>仓库</b>");
+    expect(text).toContain("<b>工作流</b>");
+    expect(text).toContain("<b>结论</b> · 失败");
+    expect(text).toContain("<b>分支</b> · <code>main</code>");
+    expect(text).toContain("<b>提交</b>");
+    expect(text).toContain("<b>运行编号</b> · #42");
+    expect(text).toContain("<b>触发事件</b> · <code>push</code>");
+    expect(text).toContain("<b>耗时</b> · 2 分 30 秒");
+  });
+
+  it("formats push events in Chinese when locale is zh", () => {
+    const text = formatGitHubWebhook(
+      "push",
+      {
+        sender: { login: "dash" },
+        ref: "refs/heads/main",
+        repository: {
+          full_name: "Codertocat/Hello-World",
+          html_url: "https://github.com/Codertocat/Hello-World",
+          stargazers_count: 1,
+          forks_count: 2,
+        },
+        commits: [
+          {
+            id: "abcdef123456",
+            message: "Ship release",
+            url: "https://github.com/Codertocat/Hello-World/commit/abcdef1",
+            author: { username: "dash" },
+          },
+        ],
+      },
+      { locale: "zh" },
+    );
+
+    expect(text).toContain("🚀 <b>推送更新</b>");
+    expect(text).toContain("<b>仓库</b>");
+    expect(text).toContain("<b>操作者</b> · <code>dash</code>");
+    expect(text).toContain("<b>分支</b> · <code>main</code>");
+    expect(text).toContain("<b>提交数</b> · 1");
+    expect(text).toContain("作者： <code>dash</code>");
   });
 
   it("returns null for unsupported events", () => {

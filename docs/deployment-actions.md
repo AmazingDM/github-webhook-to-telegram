@@ -2,7 +2,7 @@
 
 > Simplified Chinese: [deployment-actions.zh-CN.md](deployment-actions.zh-CN.md)
 
-This page only covers GitHub-side setup. As a fork user, the key task is to add 4 repository secrets, then either run the deploy workflow manually or push a tag.
+This page only covers GitHub-side setup. As a fork user, the key task is to add 4 required repository secrets (plus 1 optional one below), then either run the deploy workflow manually or push a tag.
 
 ## Workflows
 | File | Trigger | What it does |
@@ -24,6 +24,12 @@ Add:
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account home | selects the target account |
 | `BOT_TOKEN` | Telegram BotFather | lets the Worker call Telegram Bot API |
 | `HOOK_CONFIG_JSON` | written by you | routes GitHub repositories or organizations to Telegram chats |
+
+Optional secret:
+
+| Secret | Source | Purpose |
+| --- | --- | --- |
+| `NOTIFICATION_LOCALE` | written by you | default Telegram message language, `en` (default) or `zh`; the deploy workflow syncs it to the Worker only when set. A route-level `locale` in `HOOK_CONFIG_JSON` overrides it |
 
 Example `HOOK_CONFIG_JSON`:
 
@@ -79,6 +85,7 @@ The deploy workflow runs:
 5. `pnpm run deploy`
 6. `wrangler secret put BOT_TOKEN`
 7. `wrangler secret put HOOK_CONFIG_JSON`
+8. `wrangler secret put NOTIFICATION_LOCALE` (only when the optional secret is set)
 
 Any failed step stops the deployment.
 

@@ -1,10 +1,13 @@
 import type { GitHubPayload } from "../types";
-import { formatMissing, formatRepoStats } from "./shared";
+import { getUiStrings } from "../i18n";
+import { formatLocale, formatMissing, formatRepoStats, type FormatOptions } from "./shared";
 
-export function formatStar(payload: GitHubPayload): string {
+export function formatStar(payload: GitHubPayload, options?: FormatOptions): string {
+  const locale = formatLocale(options);
+  const strings = getUiStrings(locale);
   if (!payload.repository) {
-    return formatMissing("Missing repository data");
+    return formatMissing(strings.missingRepositoryData, locale);
   }
 
-  return formatRepoStats(payload.repository);
+  return formatRepoStats(payload.repository, locale);
 }

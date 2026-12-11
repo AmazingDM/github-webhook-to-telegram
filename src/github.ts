@@ -56,6 +56,7 @@ export async function validateGitHubWebhook(
     ok: true,
     chatId: target.chat_id,
     showAuthor: target.show_author !== false,
+    locale: target.locale,
     payload,
     bodyText,
     event,

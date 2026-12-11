@@ -29,6 +29,8 @@ fork 后通常只需要考虑是否修改 `name`。如果你保留默认值，Wo
 - `BOT_TOKEN`
 - `HOOK_CONFIG_JSON`
 
+可选的 GitHub Secret `NOTIFICATION_LOCALE` 已设置时，会一并同步为第三个 Worker Secret。
+
 你不需要手动在 Cloudflare 控制台创建它们。它们来自 fork 仓库的 GitHub Actions Secrets。
 
 ## Webhook URL

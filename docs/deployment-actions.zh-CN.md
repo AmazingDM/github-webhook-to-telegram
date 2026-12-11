@@ -2,7 +2,7 @@
 
 > English: [deployment-actions.md](deployment-actions.md)
 
-本文档只说明 GitHub 侧配置。fork 用户最重要的动作是：填 4 个 repository secrets，然后手动运行发布 workflow 或推送 tag。
+本文档只说明 GitHub 侧配置。fork 用户最重要的动作是：填 4 个必填 repository secrets（另有 1 个可选 secret 见下），然后手动运行发布 workflow 或推送 tag。
 
 ## Workflow
 | 文件 | 触发条件 | 做什么 |
@@ -24,6 +24,12 @@
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号首页 | 指定部署到哪个账号 |
 | `BOT_TOKEN` | Telegram BotFather | Worker 调用 Telegram Bot API |
 | `HOOK_CONFIG_JSON` | 你自己编写 | Worker 路由 GitHub 仓库或组织到 Telegram 聊天 |
+
+可选 secret：
+
+| Secret | 来源 | 用途 |
+| --- | --- | --- |
+| `NOTIFICATION_LOCALE` | 你自己编写 | 默认 Telegram 消息语言，`en`（默认）或 `zh`；部署 workflow 只在该 secret 已设置时同步到 Worker。`HOOK_CONFIG_JSON` 里的路由级 `locale` 会覆盖它 |
 
 `HOOK_CONFIG_JSON` 示例：
 
@@ -79,6 +85,7 @@ git push origin v1.0.1
 5. `pnpm run deploy`
 6. `wrangler secret put BOT_TOKEN`
 7. `wrangler secret put HOOK_CONFIG_JSON`
+8. `wrangler secret put NOTIFICATION_LOCALE`（仅当可选 secret 已设置时）
 
 任何一步失败都会停止部署。
 
