@@ -1,22 +1,6 @@
 import type { GitHubPayload, Locale } from "../types";
-import { EVENT_META, getUiStrings, normalizeFormatLocale, WORKFLOW_RUN_META, type EventMeta } from "../i18n";
-import { escapeHtml, formatField, formatLinkField, formatLocale, type FormatOptions } from "./shared";
-
-const NOTIFIABLE_CONCLUSIONS = new Set(["success", "failure", "cancelled"]);
-
-export function isNotifiableWorkflowRun(payload: GitHubPayload): boolean {
-  const run = payload.workflow_run;
-  return run?.status === "completed" && run.conclusion != null && NOTIFIABLE_CONCLUSIONS.has(run.conclusion);
-}
-
-export function getWorkflowRunMeta(payload: GitHubPayload, locale: Locale): EventMeta {
-  const resolvedLocale = normalizeFormatLocale(locale);
-  const conclusion = payload.workflow_run?.conclusion;
-  if (conclusion === "success" || conclusion === "failure" || conclusion === "cancelled") {
-    return WORKFLOW_RUN_META[resolvedLocale][conclusion];
-  }
-  return EVENT_META[resolvedLocale].workflow_run ?? WORKFLOW_RUN_META[resolvedLocale].success;
-}
+import { getUiStrings } from "../i18n";
+import { actor, button, code, link, message, repository, row, summary, type FormatOptions } from "./shared";
 
 function formatDuration(locale: Locale, createdAt?: string, updatedAt?: string): string | null {
   if (!createdAt || !updatedAt) {
@@ -45,52 +29,25 @@ function formatDuration(locale: Locale, createdAt?: string, updatedAt?: string):
   return parts.join(" ");
 }
 
-export function formatWorkflowRun(payload: GitHubPayload, options?: FormatOptions): string | null {
-  if (!isNotifiableWorkflowRun(payload)) {
-    return null;
-  }
-
+export function formatWorkflowRun(payload: GitHubPayload, options?: FormatOptions) {
   const run = payload.workflow_run;
-  if (!run) {
-    return null;
-  }
+  if (run?.status !== "completed") return null;
+  const result = run.conclusion;
+  if (result !== "success" && result !== "failure" && result !== "cancelled") return null;
 
-  const locale = formatLocale(options);
+  const locale = options?.locale ?? "en";
   const strings = getUiStrings(locale);
-  const lines: string[] = [];
-
-  lines.push(formatLinkField(strings.workflow, run.html_url, run.name ?? strings.workflow));
-
-  const conclusion = run.conclusion ?? "";
-  lines.push(formatField(strings.conclusion, escapeHtml(strings.conclusions[conclusion] ?? conclusion)));
-
-  if (run.head_branch) {
-    lines.push(formatField(strings.branch, `<code>${escapeHtml(run.head_branch)}</code>`));
-  }
-
-  if (run.head_sha) {
-    const shortSha = run.head_sha.slice(0, 7);
-    const commitHref = payload.repository?.html_url
-      ? `${payload.repository.html_url}/commit/${run.head_sha}`
-      : undefined;
-    const commitValue = commitHref
-      ? `<a href="${commitHref}"><code>${escapeHtml(shortSha)}</code></a>`
-      : `<code>${escapeHtml(shortSha)}</code>`;
-    lines.push(formatField(strings.commit, commitValue));
-  }
-
-  if (run.run_number != null) {
-    lines.push(formatField(strings.run, `#${run.run_number}`));
-  }
-
-  if (run.event) {
-    lines.push(formatField(strings.triggerEvent, `<code>${escapeHtml(run.event)}</code>`));
-  }
-
-  const duration = formatDuration(locale, run.created_at, run.updated_at);
-  if (duration) {
-    lines.push(formatField(strings.duration, escapeHtml(duration)));
-  }
-
-  return lines.join("\n");
+  const icon = { success: "✅", failure: "❌", cancelled: "⏹️" }[result];
+  const number = run.run_number == null ? "" : ` #${run.run_number}`;
+  const name = link((run.name || strings.workflow) + number, run.html_url);
+  const repoUrl = payload.repository?.html_url;
+  const sha = run.head_sha
+    ? link(run.head_sha.slice(0, 7), repoUrl ? `${repoUrl}/commit/${run.head_sha}` : undefined)
+    : "";
+  const event = run.event === "push" ? strings.push : summary(run.event ?? "");
+  return message([
+    `${icon} <b>${name} ${strings[result]}</b>`,
+    row(repository(payload), code(run.head_branch)),
+    row(sha, actor(payload, options), event, formatDuration(locale, run.created_at, run.updated_at)),
+  ], button(result === "failure" ? strings.viewLogs : strings.viewRun, run.html_url));
 }

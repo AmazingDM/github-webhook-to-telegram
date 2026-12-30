@@ -222,9 +222,26 @@ describe("worker handler", () => {
       NOTIFICATION_LOCALE: "zh-CN",
     });
 
-    expect(sentText).toContain("<b>Pull Request 动态</b>");
-    expect(sentText).toContain("<b>仓库</b>");
+    expect(sentText).toContain("<b>🔀 PR #7 已开启</b>");
+    expect(sentText).toContain("Codertocat/Hello-World");
     warn.mockRestore();
+  });
+
+  it("在同一个静音 HTML 请求中发送一行 GitHub 直达按钮", async () => {
+    const { fetchMock } = await sendWebhook("pull_request", buildPullRequestBody(), envWithRouteLocale("zh"));
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const body = new URLSearchParams(fetchMock.mock.calls[0][1].body);
+    expect(body.get("chat_id")).toBe("-1001234567890");
+    expect(body.get("parse_mode")).toBe("HTML");
+    expect(body.get("disable_notification")).toBe("true");
+    expect(body.get("disable_web_page_preview")).toBe("true");
+    const pr = "https://github.com/Codertocat/Hello-World/pull/7";
+    expect(JSON.parse(body.get("reply_markup")!)).toEqual({
+      inline_keyboard: [[
+        { text: "查看 PR", url: pr },
+        { text: "查看代码差异", url: pr + "/files" },
+      ]],
+    });
   });
 
   it("路由 locale 覆盖全局语言", async () => {
@@ -233,7 +250,7 @@ describe("worker handler", () => {
       NOTIFICATION_LOCALE: "en",
     });
 
-    expect(sentText).toContain("<b>Pull Request 动态</b>");
+    expect(sentText).toContain("<b>🔀 PR #7 已开启</b>");
   });
 
   it("路由 locale 非法时回退到全局语言", async () => {
@@ -243,7 +260,7 @@ describe("worker handler", () => {
       NOTIFICATION_LOCALE: "zh",
     });
 
-    expect(sentText).toContain("<b>Pull Request 动态</b>");
+    expect(sentText).toContain("<b>🔀 PR #7 已开启</b>");
     warn.mockRestore();
   });
 
@@ -254,7 +271,7 @@ describe("worker handler", () => {
       NOTIFICATION_LOCALE: "fr",
     });
 
-    expect(sentText).toContain("<b>Pull Request Activity</b>");
+    expect(sentText).toContain("<b>🔀 PR #7 opened</b>");
     warn.mockRestore();
   });
 
@@ -289,7 +306,7 @@ describe("worker handler", () => {
 
     const completed = await sendWebhook("workflow_run", buildBody("success", "completed"), baseEnv);
     expect(await completed.response.text()).toBe("Send to Telegram: succeed");
-    expect(completed.sentText).toContain("<b>Workflow Succeeded</b>");
+    expect(completed.sentText).toContain(" #42</a> succeeded</b>");
     expect(completed.sentText).toContain("Cloudflare Worker Checks");
   });
 });

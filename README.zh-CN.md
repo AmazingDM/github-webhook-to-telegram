@@ -7,9 +7,7 @@
 
 > English: [README.md](README.md)
 
-![Push 与分支删除的 Telegram 通知](images/telegram-preview.png)
-
-这是本仓库的真实投递：一条带 commit 详情的 `push`，以及 Dependabot 分支被删后的 `delete`。
+推送通知将仓库、分支和提交数放在前两行。下方的引用块列出提交摘要，点短 SHA 可查看单次提交，点「查看全部变更」可打开 GitHub 的比较页面。
 
 Worker 只接收 `POST /` 的 GitHub Webhook，校验 `X-Hub-Signature-256`，按仓库或组织路由，再发一条 HTML 消息到 Telegram。
 
@@ -33,21 +31,17 @@ flowchart LR
 
 ## 支持的事件
 
-标题与 `src/i18n.ts` 里的英文 `EVENT_META` 一致；设置 `locale: zh` 时，同一批标题改为中文显示。
+通知按事件显示关键信息。下表以中文为例，语言由 `locale` 和 `NOTIFICATION_LOCALE` 决定。
 
-| 事件 | Telegram 标题 |
+| 事件 | 通知内容 |
 | --- | --- |
-| `create` | Reference Created |
-| `delete` | Reference Deleted |
-| `discussion` | Discussion Activity |
-| `fork` | Repository Forked |
-| `issues` | Issue Activity |
-| `ping` | Webhook Ping |
-| `public` | Repository Public |
-| `pull_request` | Pull Request Activity |
-| `push` | Push Update |
-| `star` | Stars Updated |
-| `workflow_run` | Workflow Succeeded / Failed / Cancelled（仅已完成的运行，中文时为「工作流成功 / 失败 / 已取消」） |
+| `create` / `delete` | 分支或标签的创建、删除 |
+| `discussion` / `issues` | 编号、动作和可点击的标题 |
+| `fork` / `public` / `star` | 仓库动态、星标数和派生数 |
+| `ping` | Webhook 验证成功 |
+| `pull_request` | PR 状态、标题和分支方向，区分已合并和已关闭 |
+| `push` | 提交摘要和变更链接 |
+| `workflow_run` | 工作流、运行编号、分支和耗时，仅通知成功、失败或取消的已完成运行 |
 
 ## 部署
 

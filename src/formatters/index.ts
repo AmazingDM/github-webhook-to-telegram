@@ -8,10 +8,10 @@ import { formatPublicEvent } from "./public";
 import { formatPullRequest } from "./pull_request";
 import { formatPush } from "./push";
 import { formatStar } from "./star";
-import { formatWorkflowRun, getWorkflowRunMeta, isNotifiableWorkflowRun } from "./workflow_run";
-import { EVENT_META, normalizeFormatLocale } from "../i18n";
+import { formatWorkflowRun } from "./workflow_run";
+import type { TelegramMessage } from "../telegram";
 import type { GitHubPayload } from "../types";
-import { buildMessage, escapeHtml, formatRef, type FormatOptions, type Formatter } from "./shared";
+import { escapeHtml, formatRef, type FormatOptions, type Formatter } from "./shared";
 
 const EVENT_FORMATTERS: Record<string, Formatter> = {
   create: formatCreate,
@@ -34,41 +34,10 @@ export function formatGitHubWebhook(
   event: string,
   payload: GitHubPayload,
   options?: FormatOptions,
-): string | null {
-  const formatter = EVENT_FORMATTERS[event];
-  if (!formatter) {
-    return null;
-  }
-
-  const locale = normalizeFormatLocale(options?.locale);
-  const showAuthor = options?.showAuthor !== false;
-
-  if (event === "workflow_run") {
-    if (!isNotifiableWorkflowRun(payload)) {
-      return null;
-    }
-
-    return buildMessage({
-      payload,
-      details: formatter(payload, { showAuthor, locale }),
-      showAuthor,
-      locale,
-      ...getWorkflowRunMeta(payload, locale),
-    });
-  }
-
-  const meta = EVENT_META[locale][event];
-  if (!meta) {
-    return null;
-  }
-
-  return buildMessage({
-    payload,
-    details: formatter(payload, { showAuthor, locale }),
-    showAuthor,
-    locale,
-    ...meta,
-  });
+): TelegramMessage | null {
+  return Object.hasOwn(EVENT_FORMATTERS, event)
+    ? EVENT_FORMATTERS[event](payload, options)
+    : null;
 }
 
 export function getSupportedEvents(): string[] {

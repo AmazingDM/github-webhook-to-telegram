@@ -51,7 +51,7 @@
 
 所以组织级配置会覆盖仓库级配置。
 
-可选字段 `show_author` 默认为 `true`。设为 `false` 时，该路由发到 Telegram 的消息会去掉人名：公共的 Actor 行、push 里每条 commit 的 Author 行、以及 pull request 的 Author 行。仓库名不动。必须是布尔值，其他类型会整份配置拒掉。
+可选字段 `show_author` 默认为 `true`。设为 `false` 时，消息会隐藏操作者、提交作者和 PR 作者。仓库名、分支名和标题中出现的人名仍会显示。必须是布尔值，其他类型会整份配置拒掉。
 
 ```json
 {
@@ -65,7 +65,7 @@
 }
 ```
 
-可选字段 `locale` 按路由选择 Telegram 消息语言：`zh` 为简体中文，`en` 为英文。它会覆盖全局环境变量 `NOTIFICATION_LOCALE`（部署时可作为可选的 GitHub Secret 设置，本地开发时写进 `.dev.vars`）。解析顺序为路由 `locale`、再 `NOTIFICATION_LOCALE`、最后兜底 `en`。取值大小写不敏感，也接受 `zh-CN` / `zh_CN` / `en-US` 等写法。与 `show_author` 不同，`locale` 写错不会拒掉整份配置——Worker 只打一条警告日志并回退；全局变量写错同样回退到 `en`。只有模板文案会被翻译，你自己的内容（commit 信息、PR 标题）原样发出。
+可选字段 `locale` 按路由选择 Telegram 消息语言：`zh` 为简体中文，`en` 为英文。它会覆盖全局环境变量 `NOTIFICATION_LOCALE`（部署时可作为可选的 GitHub Secret 设置，本地开发时写进 `.dev.vars`）。解析顺序为路由 `locale`、再 `NOTIFICATION_LOCALE`、最后兜底 `en`。取值大小写不敏感，也接受 `zh-CN` / `zh_CN` / `en-US` 等写法。与 `show_author` 不同，`locale` 写错不会拒掉整份配置——Worker 只打一条警告日志并回退；全局变量写错同样回退到 `en`。只翻译模板和按钮，提交摘要、PR 标题等保留原语言。
 
 ```json
 {
@@ -118,6 +118,8 @@ Active: checked
 - `workflow_run`（仅结论为 `success`、`failure`、`cancelled` 且状态为 `completed` 的运行；其他结论和未完成的运行不推送）
 
 不支持的事件不会报错，只会返回没有可发送内容。
+
+每次推送按从新到旧的顺序展示最多 10 条提交，每条只取第一行，最长 100 个字符。超过 3 条时使用 Telegram 可折叠引用。点击短 SHA 查看单次提交，点击「查看全部变更」打开 GitHub 提供的比较链接。PR、Issue 和工作流也会附上相应的 GitHub 链接按钮，无需额外配置。
 
 ## 6. 本地验证
 本地验证不是 fork 自动部署必需项。

@@ -53,141 +53,94 @@ describe("formatters entrypoint", () => {
     expect(formatRef("refs/tags/v1.0.0")).toBe("v1.0.0");
   });
 
-  it("formats push events as structured English messages", () => {
-    const text = formatGitHubWebhook("push", {
-      sender: { login: "dash" },
-      ref: "refs/heads/main",
-      repository: {
-        full_name: "Codertocat/Hello-World",
-        html_url: "https://github.com/Codertocat/Hello-World",
-        stargazers_count: 1,
-        forks_count: 2,
-      },
-      commits: [
-        {
-          id: "abcdef123456",
-          message: "Fix <bug>",
-          url: "https://github.com/Codertocat/Hello-World/commit/abcdef1",
-          author: { username: "dash" },
-        },
-      ],
-    });
+  const sender = { login: "dash" };
+  const repository = buildWorkflowRunPayload("success").repository!;
+  const repo = repository.html_url;
+  const push = {
+    sender, repository, ref: "refs/heads/main",
+    compare: repo + "/compare/123...abc",
+    commits: [{
+      id: "abcdef123456", message: "Fix <bug>", url: repo + "/commit/abcdef1", author: { username: "dash" },
+    }],
+  };
+  const pr = {
+    sender, repository, number: 7, action: "opened",
+    pull_request: {
+      html_url: repo + "/pull/7", title: "Add feature", user: sender,
+      head: { ref: "feature/foo" }, base: { ref: "main" },
+    },
+  };
 
-    expect(text).toContain("🚀 <b>Push Update</b>");
-    expect(text).toContain("<b>Branch</b> · <code>main</code>");
-    expect(text).toContain("Fix &lt;bug&gt;");
-    expect(text).toContain("<b>Commits</b> · 1");
-    expect(text).toContain("Author: <code>dash</code>");
-    expect(text).toContain("<b>Actor</b> · <code>dash</code>");
+  it("formats compact push summaries with clickable SHAs and a single actor", () => {
+    const msg = formatGitHubWebhook("push", push)!;
+    expect(msg.text).toBe([
+      '🚀 <b><a href="' + repo + '">Codertocat/Hello-World</a></b> · <code>main</code>',
+      "<code>dash</code> pushed · <b>1 commit</b>",
+      '<blockquote><a href="' + repo + '/commit/abcdef1">abcdef1</a> Fix &lt;bug&gt;</blockquote>',
+    ].join("\n"));
+    expect(msg.buttons).toEqual([{ text: "View all changes", url: push.compare }]);
+    const zh = formatGitHubWebhook("push", push, { locale: "zh" })!;
+    expect(zh.text).toContain("<code>dash</code> 推送 · <b>1 次提交</b>");
+    expect(zh.buttons?.[0].text).toBe("查看全部变更");
   });
 
-  it("omits actor and author lines when showAuthor is false", () => {
-    const payload = {
-      sender: { login: "dash" },
-      ref: "refs/heads/main",
-      repository: {
-        full_name: "Codertocat/Hello-World",
-        html_url: "https://github.com/Codertocat/Hello-World",
-        stargazers_count: 1,
-        forks_count: 2,
-      },
-      commits: [
-        {
-          id: "abcdef123456",
-          message: "Fix <bug>",
-          url: "https://github.com/Codertocat/Hello-World/commit/abcdef1",
-          author: { username: "dash" },
-        },
-      ],
-    };
-
-    const text = formatGitHubWebhook("push", payload, { showAuthor: false });
-
-    expect(text).toContain("🚀 <b>Push Update</b>");
-    expect(text).toContain("Fix &lt;bug&gt;");
-    expect(text).not.toContain("Actor");
-    expect(text).not.toContain("Author");
-    expect(text).not.toContain("dash");
+  it("keeps empty push notifications actionable without an empty quote", () => {
+    const msg = formatGitHubWebhook("push", { ...push, commits: [] })!;
+    expect(msg.text).toContain("No commit details");
+    expect(msg.text).not.toContain("<blockquote");
+    expect(msg.buttons).toEqual([{ text: "View repository", url: repo }]);
   });
 
-  it("formats pull request events with title links", () => {
-    const text = formatGitHubWebhook("pull_request", {
-      sender: { login: "dash" },
-      action: "opened",
-      number: 7,
-      repository: {
-        full_name: "Codertocat/Hello-World",
-        html_url: "https://github.com/Codertocat/Hello-World",
-        stargazers_count: 1,
-        forks_count: 2,
-      },
-      pull_request: {
-        html_url: "https://github.com/Codertocat/Hello-World/pull/7",
-        title: "Add feature",
-        user: { login: "dash" },
-      },
-    });
-
-    expect(text).toContain("🔀 <b>Pull Request Activity</b>");
-    expect(text).toContain("<b>Action</b> · <code>opened</code>");
-    expect(text).toContain('href="https://github.com/Codertocat/Hello-World/pull/7"');
-    expect(text).toContain("Add feature");
-    expect(text).toContain("<b>Actor</b> · <code>dash</code>");
-    expect(text).toContain("<b>Author</b> · <code>dash</code>");
+  it("hides the sender and authors without hiding titles or branches", () => {
+    const options = { showAuthor: false };
+    const pushText = formatGitHubWebhook("push", push, options)!.text;
+    const prText = formatGitHubWebhook("pull_request", pr, options)!.text;
+    expect(pushText).toContain("Fix &lt;bug&gt;");
+    expect(prText).toContain("Add feature");
+    expect(prText).toContain("feature/foo");
+    expect(pushText + prText).not.toMatch(/Actor|Author|dash/);
   });
 
-  it("omits pull request actor and author when showAuthor is false", () => {
-    const text = formatGitHubWebhook(
-      "pull_request",
-      {
-        sender: { login: "dash" },
-        action: "opened",
-        number: 7,
-        repository: {
-          full_name: "Codertocat/Hello-World",
-          html_url: "https://github.com/Codertocat/Hello-World",
-          stargazers_count: 1,
-          forks_count: 2,
-        },
-        pull_request: {
-          html_url: "https://github.com/Codertocat/Hello-World/pull/7",
-          title: "Add feature",
-          user: { login: "dash" },
-        },
-      },
-      { showAuthor: false },
-    );
-
-    expect(text).toContain("Add feature");
-    expect(text).not.toContain("Actor");
-    expect(text).not.toContain("Author");
-    expect(text).not.toContain("dash");
+  it("links the PR title and deduplicates the author", () => {
+    const msg = formatGitHubWebhook("pull_request", pr)!;
+    expect(msg.text).toContain("🔀 PR #7 opened");
+    expect(msg.text).toContain('<a href="' + repo + '/pull/7">Add feature</a>');
+    expect(msg.text.match(/dash/g)).toHaveLength(1);
+    expect(msg.buttons?.[1].url).toBe(repo + "/pull/7/files");
   });
 
-  it("formats completed workflow_run success events in English", () => {
-    const text = formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("success"));
-
-    expect(text).toContain("✅ <b>Workflow Succeeded</b>");
-    expect(text).toContain("<b>Repository</b>");
-    expect(text).toContain("<b>Workflow</b>");
-    expect(text).toContain("Cloudflare Worker Checks");
-    expect(text).toContain('href="https://github.com/Codertocat/Hello-World/actions/runs/123"');
-    expect(text).toContain("<b>Conclusion</b> · Success");
-    expect(text).toContain("<b>Branch</b> · <code>main</code>");
-    expect(text).toContain('href="https://github.com/Codertocat/Hello-World/commit/abcdef1234567890"');
-    expect(text).toContain("<code>abcdef1</code>");
-    expect(text).toContain("<b>Run</b> · #42");
-    expect(text).toContain("<b>Trigger event</b> · <code>push</code>");
-    expect(text).toContain("<b>Duration</b> · 2m 30s");
+  it("uses GitHub's merged flag to distinguish merged and closed PRs", () => {
+    const closed = { ...pr, action: "closed" };
+    const merged = { ...closed, pull_request: { ...pr.pull_request, merged: true, merge_commit_sha: "123" } };
+    const zh = { locale: "zh" } as const;
+    expect(formatGitHubWebhook("pull_request", closed, zh)?.text).toContain("PR #7 已关闭");
+    const msg = formatGitHubWebhook("pull_request", merged, zh)!;
+    expect(msg.text).toContain("PR #7 已合并");
+    expect(msg.text).toContain("<code>feature/foo</code> → <code>main</code>");
+    expect(msg.buttons?.[1]).toEqual({ text: "查看合并提交", url: repo + "/commit/123" });
   });
 
-  it("formats workflow_run failure and cancelled titles by conclusion", () => {
-    expect(formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("failure"))).toContain(
-      "❌ <b>Workflow Failed</b>",
-    );
-    expect(formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("cancelled"))).toContain(
-      "⏹️ <b>Workflow Cancelled</b>",
-    );
+  it("keeps workflow details in three lines without repeating the conclusion", () => {
+    const payload = buildWorkflowRunPayload("success");
+    const msg = formatGitHubWebhook("workflow_run", payload)!;
+    expect(msg.text.split("\n")).toHaveLength(3);
+    expect(msg.text).toContain('✅ <b><a href="' + payload.workflow_run?.html_url + '">Cloudflare Worker Checks #42</a> succeeded</b>');
+    expect(msg.text).toContain("<code>main</code>");
+    expect(msg.text).toContain('<a href="' + repo + '/commit/abcdef1234567890">abcdef1</a>');
+    expect(msg.text).toContain("Push · 2m 30s");
+    expect(msg.text).not.toContain("completed");
+    expect(msg.buttons).toEqual([{ text: "View run", url: payload.workflow_run?.html_url }]);
+  });
+
+  it("localizes failure and distinguishes cancelled runs", () => {
+    const msg = formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("failure"), { locale: "zh" })!;
+    expect(msg.text).toContain("❌");
+    expect(msg.text).toContain(" #42</a> 失败");
+    expect(msg.text).toContain("推送 · 2 分 30 秒");
+    expect(msg.buttons?.[0].text).toBe("查看运行日志");
+    const cancelled = formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("cancelled"))!;
+    expect(cancelled.text).toContain("⏹️");
+    expect(cancelled.text).toContain("cancelled");
   });
 
   it("returns null for skipped or unfinished workflow_run events", () => {
@@ -196,52 +149,35 @@ describe("formatters entrypoint", () => {
     expect(formatGitHubWebhook("workflow_run", { sender: { login: "dash" } })).toBeNull();
   });
 
-  it("formats workflow_run events in Chinese", () => {
-    const text = formatGitHubWebhook("workflow_run", buildWorkflowRunPayload("failure"), {
-      locale: "zh",
-    });
-
-    expect(text).toContain("❌ <b>工作流失败</b>");
-    expect(text).toContain("<b>仓库</b>");
-    expect(text).toContain("<b>工作流</b>");
-    expect(text).toContain("<b>结论</b> · 失败");
-    expect(text).toContain("<b>分支</b> · <code>main</code>");
-    expect(text).toContain("<b>提交</b>");
-    expect(text).toContain("<b>运行编号</b> · #42");
-    expect(text).toContain("<b>触发事件</b> · <code>push</code>");
-    expect(text).toContain("<b>耗时</b> · 2 分 30 秒");
+  it("keeps issue and discussion actions readable and escapes links only in HTML", () => {
+    const item = { title: "One & two", number: 3, html_url: repo + "/issues/3?a=1&b=2" };
+    const payload = { sender, repository, action: "reopened", issue: item, discussion: item };
+    for (const event of ["issues", "discussion"]) {
+      const msg = formatGitHubWebhook(event, payload, { locale: "zh" })!;
+      expect(msg.text).toContain("#3 已重新开启");
+      expect(msg.text).toContain('a=1&amp;b=2">One &amp; two</a>');
+      expect(msg.buttons?.[0].url).toBe(item.html_url);
+    }
   });
 
-  it("formats push events in Chinese when locale is zh", () => {
-    const text = formatGitHubWebhook(
-      "push",
-      {
-        sender: { login: "dash" },
-        ref: "refs/heads/main",
-        repository: {
-          full_name: "Codertocat/Hello-World",
-          html_url: "https://github.com/Codertocat/Hello-World",
-          stargazers_count: 1,
-          forks_count: 2,
-        },
-        commits: [
-          {
-            id: "abcdef123456",
-            message: "Ship release",
-            url: "https://github.com/Codertocat/Hello-World/commit/abcdef1",
-            author: { username: "dash" },
-          },
-        ],
-      },
-      { locale: "zh" },
-    );
+  it("links only live refs, preserving slashes and encoding special characters", () => {
+    const payload = { sender, repository, ref_type: "branch", ref: "feature/fix#1" };
+    expect(formatGitHubWebhook("create", payload)?.buttons?.[0].url).toBe(repo + "/tree/feature/fix%231");
+    const tag = formatGitHubWebhook("create", { ...payload, ref_type: "tag", ref: "v1" }, { locale: "zh" });
+    expect(tag?.buttons?.[0].text).toBe("查看标签");
+    const deleted = formatGitHubWebhook("delete", payload, { locale: "zh" })!;
+    expect(deleted.text).toContain("分支已删除");
+    expect(deleted.buttons?.[0].url).toBe(repo);
+  });
 
-    expect(text).toContain("🚀 <b>推送更新</b>");
-    expect(text).toContain("<b>仓库</b>");
-    expect(text).toContain("<b>操作者</b> · <code>dash</code>");
-    expect(text).toContain("<b>分支</b> · <code>main</code>");
-    expect(text).toContain("<b>提交数</b> · 1");
-    expect(text).toContain("作者： <code>dash</code>");
+  it("keeps repository events compact and supports organization-only pings", () => {
+    const payload = { sender, repository, action: "deleted", forkee: { full_name: "octo/repo", html_url: repo + "-fork" } };
+    expect(formatGitHubWebhook("star", payload)?.text).toContain("Star removed");
+    expect(formatGitHubWebhook("public", payload)?.text.match(/Codertocat\/Hello-World<\/a>/g)).toHaveLength(1);
+    expect(formatGitHubWebhook("fork", payload)?.buttons?.[1].url).toBe(payload.forkee.html_url);
+    const ping = formatGitHubWebhook("ping", { sender, organization: { login: "org" } })!;
+    expect(ping.text).toContain("org");
+    expect(ping.buttons).toEqual([]);
   });
 
   it("returns null for unsupported events", () => {

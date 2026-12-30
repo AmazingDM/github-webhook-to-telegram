@@ -37,6 +37,7 @@ export interface GitHubPayload {
   number?: number;
   ref?: string;
   ref_type?: string;
+  compare?: string;
   sender: {
     login: string;
   };
@@ -73,6 +74,10 @@ export interface GitHubPayload {
     number: number;
   };
   pull_request?: {
+    merged?: boolean;
+    merge_commit_sha?: string | null;
+    head?: { ref: string };
+    base?: { ref: string };
     html_url: string;
     title: string;
     user: {

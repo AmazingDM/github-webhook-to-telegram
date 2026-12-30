@@ -1,10 +1,19 @@
+export interface TelegramButton {
+  text: string;
+  url: string;
+}
+
+export interface TelegramMessage {
+  text: string;
+  buttons?: TelegramButton[];
+}
+
 /**
  * 发送 Telegram 消息时所需的最小请求信息。
  */
-export interface TelegramSendParams {
+export interface TelegramSendParams extends TelegramMessage {
   botToken: string;
   chatId: string | number;
-  text: string;
 }
 
 /**
@@ -26,6 +35,9 @@ export async function sendTelegramMessage(
       parse_mode: "HTML",
       disable_web_page_preview: "true",
       disable_notification: "true",
+      ...(params.buttons?.length && {
+        reply_markup: JSON.stringify({ inline_keyboard: [params.buttons] }),
+      }),
     }),
   });
 

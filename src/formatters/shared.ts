@@ -1,4 +1,5 @@
-import { EVENT_META, getUiStrings, normalizeFormatLocale, type EventMeta } from "../i18n";
+import { actionLabel, getUiStrings } from "../i18n";
+import type { TelegramButton, TelegramMessage } from "../telegram";
 import type { GitHubPayload, Locale } from "../types";
 
 export interface FormatOptions {
@@ -6,81 +7,80 @@ export interface FormatOptions {
   locale?: Locale;
 }
 
-export type Formatter = (payload: GitHubPayload, options?: FormatOptions) => string | null;
+export type Formatter = (payload: GitHubPayload, options?: FormatOptions) => TelegramMessage | null;
 
-export type { EventMeta };
-
-export { EVENT_META };
-
-export function formatLocale(options?: FormatOptions): Locale {
-  return normalizeFormatLocale(options?.locale);
+// Bound individual fields before escaping so truncation never splits an HTML entity or tag.
+export function summary(value: string, max = 160): string {
+  const text = value.trim().replace(/\s+/g, " ");
+  const chars = Array.from(text.slice(0, max * 2));
+  return escapeHtml(chars.length > max ? chars.slice(0, max - 1).join("") + "…" : text);
 }
 
-export function buildMessage({
-  icon,
-  label,
-  payload,
-  details,
-  showAuthor = true,
-  locale,
-}: EventMeta & { payload: GitHubPayload; details: string | null } & FormatOptions): string {
-  const resolvedLocale = normalizeFormatLocale(locale);
-  const strings = getUiStrings(resolvedLocale);
-  const lines = [`${icon} <b>${label}</b>`, formatRepositoryLine(payload, resolvedLocale)];
-
-  if (showAuthor) {
-    lines.push(formatActorLine(payload, resolvedLocale));
-  }
-
-  if (payload.action) {
-    lines.push(formatField(strings.action, `<code>${escapeHtml(payload.action)}</code>`));
-  }
-
-  if (details) {
-    lines.push("", details);
-  }
-
-  return lines.join("\n");
+export function row(...parts: (string | undefined | null)[]): string {
+  return parts.filter(Boolean).join(" · ");
 }
 
-export function formatRepositoryLine(payload: GitHubPayload, locale?: Locale): string {
-  const strings = getUiStrings(normalizeFormatLocale(locale));
-  if (payload.repository) {
-    return formatLinkField(strings.repository, payload.repository.html_url, payload.repository.full_name);
-  }
-
-  return formatField(strings.target, escapeHtml(payload.organization?.login ?? "unknown"));
+export function message(lines: string[], ...buttons: (TelegramButton | undefined)[]): TelegramMessage {
+  return {
+    text: lines.filter(Boolean).join("\n"),
+    buttons: buttons.filter((item): item is TelegramButton => !!item),
+  };
 }
 
-export function formatActorLine(payload: GitHubPayload, locale?: Locale): string {
-  const strings = getUiStrings(normalizeFormatLocale(locale));
-  return formatField(strings.actor, `<code>${escapeHtml(payload.sender.login)}</code>`);
+export function button(text: string, url?: string): TelegramButton | undefined {
+  return url ? { text, url } : undefined;
+}
+
+export function link(text: string, url?: string): string {
+  const label = summary(text);
+  return url ? `<a href="${escapeHtml(url)}">${label}</a>` : label;
+}
+
+export function code(text?: string, max = 160): string {
+  return text ? `<code>${summary(text, max)}</code>` : "";
+}
+
+export function repository(payload: GitHubPayload): string {
+  const repo = payload.repository;
+  return repo ? link(repo.full_name, repo.html_url) : summary(payload.organization?.login ?? "unknown");
+}
+
+export function actor(payload: GitHubPayload, options?: FormatOptions): string {
+  return options?.showAuthor === false ? "" : code(payload.sender.login);
+}
+
+export function repoButton(payload: GitHubPayload, options?: FormatOptions) {
+  return button(getUiStrings(options?.locale).viewRepo, payload.repository?.html_url);
 }
 
 export function formatRepoStats(repo: GitHubPayload["repository"], locale?: Locale): string {
-  const strings = getUiStrings(normalizeFormatLocale(locale));
-  if (!repo) {
-    return formatMissing(strings.missingRepositoryData, locale);
-  }
-
+  const strings = getUiStrings(locale);
+  if (!repo) return `⚠️ <i>${strings.missingRepo}</i>`;
   return `⭐ <b>${repo.stargazers_count}</b> ${strings.stars} · 🍴 <b>${repo.forks_count}</b> ${strings.forks}`;
 }
 
-export function formatField(label: string, value: string): string {
-  return `<b>${label}</b> · ${value}`;
+interface Activity {
+  label: string;
+  item?: { number?: number; title: string; html_url: string };
+  missing: string;
+  view: string;
+  action?: string;
+  extra?: string;
+  secondButton?: TelegramButton;
 }
 
-export function formatLinkField(label: string, href: string | undefined, text: string): string {
-  if (!href) {
-    return formatField(label, escapeHtml(text));
-  }
+export function activity(payload: GitHubPayload, options: FormatOptions | undefined, info: Activity) {
+  const { item, label, missing, view, extra, secondButton } = info;
+  if (!item) return message([row(label, repository(payload)), `⚠️ <i>${missing}</i>`]);
 
-  return formatField(label, `<a href="${href}">${escapeHtml(text)}</a>`);
-}
-
-export function formatMissing(message: string, locale?: Locale): string {
-  const punctuation = normalizeFormatLocale(locale) === "zh" ? "。" : ".";
-  return `⚠️ <i>${escapeHtml(message)}${punctuation}</i>`;
+  const number = item.number == null ? "" : " #" + item.number;
+  const action = summary(actionLabel(info.action ?? payload.action, options?.locale));
+  const heading = `<b>${label}${number}${action ? " " + action : ""}</b>`;
+  return message([
+    row(heading, repository(payload)),
+    link(item.title, item.html_url),
+    row(actor(payload, options), extra),
+  ], button(view, item.html_url), secondButton);
 }
 
 export function formatRef(ref?: string): string {

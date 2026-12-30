@@ -20,6 +20,7 @@ describe("telegram", () => {
         fetchMock,
       ),
     ).resolves.toBe(true);
+    expect(fetchMock.mock.calls[0][1].body.has("reply_markup")).toBe(false);
   });
 
   it("Telegram 返回错误状态码时判定为失败", async () => {

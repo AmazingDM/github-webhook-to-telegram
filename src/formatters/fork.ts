@@ -1,17 +1,13 @@
 import type { GitHubPayload } from "../types";
 import { getUiStrings } from "../i18n";
-import { formatLinkField, formatLocale, formatMissing, formatRepoStats, type FormatOptions } from "./shared";
+import { actor, button, formatRepoStats, link, message, repoButton, repository, row, type FormatOptions } from "./shared";
 
-export function formatFork(payload: GitHubPayload, options?: FormatOptions): string {
-  const locale = formatLocale(options);
-  const strings = getUiStrings(locale);
-  const forkee = payload.forkee;
-  if (!forkee || !payload.repository) {
-    return formatMissing(strings.missingForkData, locale);
-  }
-
-  return [
-    formatLinkField(strings.newRepo, forkee.html_url, forkee.full_name),
-    formatRepoStats(payload.repository, locale),
-  ].join("\n");
+export function formatFork(payload: GitHubPayload, options?: FormatOptions) {
+  const strings = getUiStrings(options?.locale);
+  const fork = payload.forkee;
+  return message([
+    row(`🍴 <b>${strings.forked}</b>`, repository(payload)),
+    fork ? link(fork.full_name, fork.html_url) : `⚠️ <i>${strings.missingFork}</i>`,
+    row(actor(payload, options), formatRepoStats(payload.repository, options?.locale)),
+  ], repoButton(payload, options), button(strings.viewFork, fork?.html_url));
 }

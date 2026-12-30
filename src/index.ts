@@ -50,7 +50,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   const sent = await sendTelegramMessage({
     botToken: env.BOT_TOKEN,
     chatId: validation.chatId,
-    text: message,
+    ...message,
   });
 
   return new Response(`Send to Telegram: ${sent ? "succeed" : "failed"}`);

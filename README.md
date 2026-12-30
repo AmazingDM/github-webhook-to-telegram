@@ -7,9 +7,7 @@
 
 > Simplified Chinese: [README.zh-CN.md](README.zh-CN.md)
 
-![Telegram notifications for push and branch deletion](images/telegram-preview.png)
-
-The screenshot is a real delivery from this repository: a `push` with commit details, then a `delete` after the Dependabot branch was removed.
+Push notifications lead with the repository, branch and commit count. Tap a short SHA in the quoted summary to open one commit, or **View all changes** to open the GitHub comparison.
 
 The Worker accepts GitHub webhooks on `POST /`, verifies `X-Hub-Signature-256`, routes by repository or organization, and sends an HTML message to Telegram.
 
@@ -33,21 +31,17 @@ flowchart LR
 
 ## Supported events
 
-Labels below match the English `EVENT_META` in `src/i18n.ts`. With `locale: zh`, the same titles render in Chinese.
+Notification language follows `locale` and `NOTIFICATION_LOCALE`.
 
-| Event | Telegram title |
+| Event | Notification |
 | --- | --- |
-| `create` | Reference Created |
-| `delete` | Reference Deleted |
-| `discussion` | Discussion Activity |
-| `fork` | Repository Forked |
-| `issues` | Issue Activity |
-| `ping` | Webhook Ping |
-| `public` | Repository Public |
-| `pull_request` | Pull Request Activity |
-| `push` | Push Update |
-| `star` | Stars Updated |
-| `workflow_run` | Workflow Succeeded / Failed / Cancelled (completed runs only) |
+| `create` / `delete` | Branch or tag creation and deletion |
+| `discussion` / `issues` | Number, action and linked title |
+| `fork` / `public` / `star` | Repository activity, stars and forks |
+| `ping` | Webhook verification |
+| `pull_request` | PR status, title and branches, distinguishing merged from closed |
+| `push` | Commit summaries and a link to the changes |
+| `workflow_run` | Workflow, run number, branch and duration for successful, failed or cancelled completed runs |
 
 ## Deploy
 

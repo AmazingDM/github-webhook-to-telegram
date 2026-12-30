@@ -1,7 +1,10 @@
 import type { GitHubPayload } from "../types";
 import { getUiStrings } from "../i18n";
-import { formatLocale, type FormatOptions } from "./shared";
+import { actor, message, repository, row, type FormatOptions } from "./shared";
 
-export function formatPing(_payload: GitHubPayload, options?: FormatOptions): string {
-  return `✅ <i>${getUiStrings(formatLocale(options)).pingMessage}</i>`;
+export function formatPing(payload: GitHubPayload, options?: FormatOptions) {
+  return message([
+    `✅ <b>${getUiStrings(options?.locale).ping}</b>`,
+    row(repository(payload), actor(payload, options)),
+  ]);
 }

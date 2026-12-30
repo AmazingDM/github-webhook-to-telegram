@@ -51,7 +51,7 @@ Matching order:
 
 Organization routes override repository routes.
 
-Optional `show_author` defaults to `true`. Set it to `false` to omit person names from Telegram messages for that route: the shared `Actor` line, each push commit `Author` line, and the pull request `Author` line. Repository names are unchanged. The value must be a boolean; any other type rejects the whole config.
+Optional `show_author` defaults to `true`. Set it to `false` to hide the actor, commit authors and PR author on that route. Names in repository paths, branch names and titles are not redacted. The value must be a boolean; any other type rejects the whole config.
 
 ```json
 {
@@ -65,7 +65,7 @@ Optional `show_author` defaults to `true`. Set it to `false` to omit person name
 }
 ```
 
-Optional `locale` selects the Telegram message language for a route: `zh` for Simplified Chinese, `en` for English. It overrides the global `NOTIFICATION_LOCALE` environment variable (set it as an optional GitHub secret, or in `.dev.vars` for local development). Resolution order is route `locale`, then `NOTIFICATION_LOCALE`, then `en`. Values are case-insensitive and `zh-CN` / `zh_CN` / `en-US` are accepted. Unlike `show_author`, an unrecognized `locale` does not reject the config — the Worker logs a warning and falls back. Unrecognized global values likewise fall back to `en`. Only template text is translated; your own content (commit messages, PR titles) is sent as received.
+Optional `locale` selects the Telegram message language for a route: `zh` for Simplified Chinese, `en` for English. It overrides the global `NOTIFICATION_LOCALE` environment variable (set it as an optional GitHub secret, or in `.dev.vars` for local development). Resolution order is route `locale`, then `NOTIFICATION_LOCALE`, then `en`. Values are case-insensitive and `zh-CN` / `zh_CN` / `en-US` are accepted. Unlike `show_author`, an unrecognized `locale` does not reject the config — the Worker logs a warning and falls back. Unrecognized global values likewise fall back to `en`. Only template and button labels are translated. Commit summaries and PR titles retain their original language.
 
 ```json
 {
@@ -118,6 +118,8 @@ Events that produce Telegram messages:
 - `workflow_run` (only `completed` runs whose conclusion is `success`, `failure`, or `cancelled`; other conclusions and unfinished runs stay silent)
 
 Unsupported events do not fail the request. They return no message to send.
+
+Each push shows up to 10 commits, newest first, with the first line of each message limited to 100 characters. Lists with more than three entries use an expandable Telegram quote. Tap a short SHA to view a commit or **View all changes** to open the comparison supplied by GitHub. PRs, issues and workflow runs also include direct GitHub buttons. No extra configuration is required.
 
 ## 6. Local Verification
 Local checks are optional for fork-based deployment.
